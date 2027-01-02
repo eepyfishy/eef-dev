@@ -33,7 +33,7 @@ helper's key. So the main is whoever holds:
 | The credential of each node, and who was removed | They sign in with it |
 | Epoch | The new main goes above it, so the old one is fenced off |
 | Key and pairs of the connect helper | Nodes in other homes find it again without an address |
-| Names, groups, roles, trust, module permissions | The network looks the same |
+| Names, groups, roles, trust, module permissions, which node may see which | The network looks the same |
 
 Not part of it: jobs, automations, open invites, approvals, chat and its keys,
 what modules remember, models.

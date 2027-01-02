@@ -430,6 +430,13 @@ impl Runtime {
         let own = self.epoch.load()?.epoch;
         let seen = self.node_server.coordinator_epoch_seen().max(setup.epoch);
         let record = self.epoch.take_over(own, seen, now)?;
+        if let Some(discovery) = &setup.discovery {
+            // Which node may see which, from the next start on.
+            self.config.edit_for_restart(|value| {
+                value["discovery"] = serde_json::to_value(discovery)?;
+                Ok(((), true))
+            })?;
+        }
         self.take_settings(identity, policy)?;
         self.transfer.set_moved_away(false)?;
         self.transfer.keep_mains(None)?;

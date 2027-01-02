@@ -494,6 +494,8 @@ try {
   await third.eef('coordinator', 'follow-main', '--on');
   assert.equal((await third.eef('status')).coordinator.offered.main, 'main');
   const keyMade = (await about(backup)).on;
+  // Saved and not applied yet: it goes along all the same.
+  await backup.eef('discovery', 'grant', '--requester', a.id, '--target', b.id);
   const runs = async coordinator => (await get(coordinator.api + '/api/diagnostics')).runtime_id;
   const before = [await runs(backup), await runs(third)];
   const started = Date.now();
@@ -503,6 +505,7 @@ try {
   await until(async () => await uses(third) && (await a.connection()).backup !== true, 'a follows the main', 90000);
   observed.handed_over_ms = Date.now() - started;
   assert.equal((await about(third)).on, keyMade, 'the key of the owner goes along');
+  assert.deepEqual((await third.eef('discovery', 'show')).applied_policy.grants[a.id], [b.id], 'who may see whom goes along');
   assert.equal((await about(backup)).moved_away, false);
   // The old main is a backup like any other now.
   await until(async () => (await backup.eef('coordinator', 'follow-main', '--on')).on, 'it follows the new main');

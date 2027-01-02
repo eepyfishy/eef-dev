@@ -34,6 +34,10 @@ pub struct Setup {
     pub groups: crate::node_groups::Groups,
     pub roles: crate::roles::Roles,
     pub module_commands: Value,
+    /// Which node may see which. A backup uses it once it is the main. A main
+    /// from before says nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub discovery: Option<crate::discovery::DiscoveryPolicy>,
     /// What the main lets the backup that asks do. One from before says none.
     #[serde(default)]
     pub standing: Option<Standing>,
@@ -80,6 +84,9 @@ impl Setup {
         self.names.validate()?;
         self.groups.validate()?;
         self.roles.validate()?;
+        if let Some(discovery) = &self.discovery {
+            discovery.validate()?;
+        }
         crate::module_commands::check(&self.module_commands)
     }
 }
@@ -282,6 +289,9 @@ impl Runtime {
             groups: self.node_groups.load()?,
             roles: self.roles.load()?,
             module_commands: self.module_commands.copy()?,
+            discovery: Some(crate::discovery::DiscoveryPolicy::parse(
+                self.discovery_status()?.get("saved_policy"),
+            )?),
             standing,
             takeover_copy: None,
             offered_until_ms: None,
@@ -501,6 +511,7 @@ mod tests {
                 {"id":"mods","name":"Mods","permissions":{"work":"allow"},"members":["laptop"]}]}))
             .unwrap(),
             module_commands: json!({"schema_version":1}),
+            discovery: Some(serde_json::from_value(json!({"grants":{"laptop":["desk"]}})).unwrap()),
             standing: Some(Standing {
                 on: false,
                 priority: 999,
@@ -524,6 +535,15 @@ mod tests {
         let mut wrong = setup();
         wrong.roles.schema_version = 9;
         assert!(wrong.validate("eef-backup").is_err());
+        let mut wrong = setup();
+        let everyone = BTreeMap::from([("laptop".into(), BTreeSet::from(["*".into()]))]);
+        wrong.discovery.as_mut().unwrap().grants = everyone;
+        assert!(wrong.validate("eef-backup").is_err());
+        let mut before = json!(setup());
+        before.as_object_mut().unwrap().remove("discovery");
+        let before: Setup = serde_json::from_value(before).unwrap();
+        before.validate("eef-backup").unwrap();
+        assert!(before.discovery.is_none(), "a main from before");
         let mut wrong = setup();
         wrong.epoch = u64::MAX;
         assert!(wrong.validate("eef-backup").is_err());
